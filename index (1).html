@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ebanjir Kelantan V2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14262b;--muted:#5d6f73;--paper:#f6f7f4;--line:#d5dcd8;--accent:#a3161f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+header{background:linear-gradient(120deg,#a3161f 0%,#c4303a 100%);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.6rem;line-height:1.2}
+header .sub{margin:2px 0 0;font-size:1rem;opacity:.95}
+header .upd{margin:8px 0 0;font-size:.8rem;opacity:.8}
+main{max-width:1150px;margin:0 auto;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button,select,input{font:inherit;padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:6px;color:var(--ink)}
+button{cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;font-size:.85rem}
+.legend span{padding:2px 10px;border-radius:4px;border:1px solid var(--line)}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:4px 0 10px;font-size:.9rem}
+h2{margin:0 0 6px;font-size:1.25rem;text-align:center}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:center;border-bottom:1px solid #e6ebe8;border-left:1px solid #d3dad6;white-space:nowrap;font-size:.92rem}
+thead th{background:#eef1ee;border-bottom:1px solid var(--line)}
+thead .sg{font-size:.95rem}
+thead small{display:block;font-weight:400;color:var(--muted);font-size:.75rem}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;z-index:1;background:#fff;border-left:0;border-right:2px solid #7d8c90}
+thead th:first-child{background:#eef1ee}
+.gs{border-left:2px solid #7d8c90}
+thead .sg{border-bottom:1px solid #aab7b3}
+.thr td{font-weight:700;border-bottom:0}
+.thr td:first-child{letter-spacing:.02em}
+.spacer td{height:12px;padding:0;border-bottom:1px solid var(--line)}
+tr.kini td:first-child{box-shadow:inset 4px 0 var(--accent);font-weight:700}
+.t-normal{color:#111}
+.t-waspada{color:#8a6900;background:#fff6bf;font-weight:700}
+.t-amaran{color:#d9480f;background:#ffd9c2;font-weight:700}
+.t-bahaya{color:#c01a1a;background:#ffc9c9;font-weight:700;box-shadow:inset 0 0 0 1px #c01a1a}
+.t-tiada{color:var(--muted)}
+.thr .t-waspada,.thr .t-amaran,.thr .t-bahaya{background:none}
+.muted{color:var(--muted);font-size:.85rem}
+.err{padding:12px 16px;background:#fff;border:1px solid #c62828;border-radius:6px;margin:8px 0}
+.stn td:nth-child(2),.stn td:first-child{text-align:left}
+footer{max-width:1150px;margin:0 auto;padding:8px 16px 32px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ebanjir Kelantan V2.0</h1>
+  <p class="sub">Ciptaan Persendirian Untuk Kegunaan Harian</p>
+  <p class="upd" id="updated">Memuatkan data…</p>
+</header>
+<main>
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="harian">Laporan harian</button>
+      <button role="tab" aria-selected="false" data-tab="semua">Semua stesen</button>
+    </div>
+    <span id="datebox">
+      <button id="prev" aria-label="Hari sebelum">&lsaquo;</button>
+      <input type="date" id="tarikh" aria-label="Tarikh">
+      <button id="next" aria-label="Hari berikut">&rsaquo;</button>
+    </span>
+    <span id="filters" hidden>
+      <select id="daerah" aria-label="Daerah"><option value="">Semua daerah</option></select>
+      <label><input type="checkbox" id="alert"> Waspada ke atas sahaja</label>
+    </span>
+    <div class="legend"><span class="t-normal">Normal</span><span class="t-waspada">Waspada</span><span class="t-amaran">Amaran</span><span class="t-bahaya">Bahaya</span></div>
+  </div>
+  <div id="view"></div>
+</main>
+<footer class="muted">
+  Data: Jabatan Pengairan dan Saliran Malaysia (<a href="https://publicinfobanjir.water.gov.my">publicinfobanjir.water.gov.my</a>), disalin secara automatik. Laman ini tidak rasmi. Untuk amaran rasmi, rujuk JPS, NADMA dan MetMalaysia.
+</footer>
+<script>
+// Susunan lajur laporan harian: lembangan sungai, kemudian tempat di bawahnya.
+// "cari" ialah sebahagian nama stesen dalam data JPS (huruf kecil, tanpa ruang dan tanda baca).
+const LAYOUT = [
+  {sungai:"Sungai Galas", kunci:"galas", tempat:[
+    {nama:"Dabong", cari:["dabong"]},
+    {nama:"Limau Kasturi", cari:["limaukasturi"]}]},
+  {sungai:"Sungai Lebir", kunci:"lebir", tempat:[
+    {nama:"Tualang", cari:["tualang"]},
+    {nama:"Manik Urai", cari:["manikurai"]}]},
+  {sungai:"Sungai Kelantan", kunci:"kelantan", tempat:[
+    {nama:"Tangga Krai", daerah:"Kuala Krai", cari:["tanggakrai","kualakrai"]},
+    {nama:"Jambatan Guillemard", daerah:"Kusial Baru", cari:["guillemard","guilemard","gillemard","kusialbaru"]},
+    {nama:"Air Mulih", daerah:"Pasir Mas", cari:["airmulih"]},
+    {nama:"Tambatan D'Raja", daerah:"Kota Bharu", cari:["tambatandraja","tambatandiraja"]}]},
+  {sungai:"Sungai Golok", kunci:"golok", tempat:[
+    {nama:"Jenob", cari:["jenob"]},
+    {nama:"Rantau Panjang", cari:["rantaupanjang"]},
+    {nama:"Kuala Jambu", cari:["kualajambu"]}]},
+  {sungai:"Sungai Semerak", kunci:"semerak", tempat:[
+    {nama:"Tok Bali", cari:["tokbali"]}]}
+];
+const PARAS = [["NORMAL","normal","normal"],["WASPADA","berjaga","waspada"],["AMARAN","amaran","amaran"],["BAHAYA","bahaya","bahaya"]];
+const ORDER = {bahaya:0, amaran:1, waspada:2, normal:3, tiada:4};
+const LABEL = {bahaya:"Bahaya", amaran:"Amaran", waspada:"Waspada", normal:"Normal", tiada:"Tiada bacaan"};
+const $ = s => document.querySelector(s);
+const fmt = v => v == null ? "" : v.toFixed(2);
+const norm = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const stKey = s => s.status === "berjaga" ? "waspada" : s.status;
+let latest, tab = "harian";
+
+async function getJSON(p){ const r = await fetch(p + "?t=" + Date.now()); if(!r.ok) throw new Error(p); return r.json(); }
+
+// Warna bacaan mengikut paras: waspada (kuning), amaran (jingga), bahaya (merah)
+function kelas(s, v){
+  if(!s || v == null) return "t-tiada";
+  if(s.bahaya != null && v >= s.bahaya) return "t-bahaya";
+  if(s.amaran != null && v >= s.amaran) return "t-amaran";
+  if(s.berjaga != null && v >= s.berjaga) return "t-waspada";
+  return "t-normal";
+}
+
+function cari(t, kunci){
+  const c = latest.stations.filter(s => t.cari.some(k => norm(s.name).includes(k)));
+  return c.find(s => norm(s.name + s.river).includes(kunci)) || c[0] || null;
+}
+
+function ddmmyyyy(d){ return d.split("-").reverse().join("/"); }
+
+async function renderDaily(){
+  const date = $("#tarikh").value;
+  const cols = [], hilang = [];
+  LAYOUT.forEach(g => g.tempat.forEach((t, i) => {
+    const s = cari(t, g.kunci);
+    if(!s) hilang.push(`${g.sungai} - ${t.nama}`);
+    cols.push({t, s, awal: i === 0});
+  }));
+  let hist = {}, nota = "";
+  try { hist = await getJSON(`data/history/${date}.json`); }
+  catch { nota = `<p class="err">Tiada rekod untuk ${ddmmyyyy(date)}. Rekod hanya ada bagi hari sistem ini sudah berjalan.</p>`; }
+  if(hilang.length) nota += `<p class="err">Stesen tidak dijumpai dalam data JPS: ${esc(hilang.join(", "))}. Semak nama sebenar di tab Semua stesen.</p>`;
+
+  const bacaan = (c, hh) => {
+    const r = hist[c.s?.id]?.r || {};
+    const k = Object.keys(r).filter(t => t.startsWith(hh + ":")).sort()[0];
+    return k ? r[k] : null;
+  };
+  const gs = c => c.awal ? ' class="gs"' : "";
+  let h1 = "", h2 = "";
+  LAYOUT.forEach(g => {
+    h1 += `<th class="sg gs" colspan="${g.tempat.length}">${esc(g.sungai)}</th>`;
+  });
+  cols.forEach(c => { h2 += `<th${gs(c)}>${esc(c.t.nama)}${c.t.daerah ? `<small>${esc(c.t.daerah)}</small>` : ""}</th>`; });
+  const thr = PARAS.map(([lab, key, cls]) =>
+    `<tr class="thr"><td class="t-${cls}">${lab}</td>` + cols.map(c => `<td class="t-${cls}${c.awal ? " gs" : ""}">${fmt(c.s?.[key])}</td>`).join("") + "</tr>").join("");
+
+  const upd = latest.updated;
+  const kini = date === upd.slice(0,10) ? upd.slice(11,13) : null;
+  let body = "";
+  for(let h = 0; h < 24; h++){
+    const hh = String(h).padStart(2, "0");
+    body += `<tr${hh === kini ? ' class="kini"' : ""}><td>${hh}:00</td>` + cols.map(c => {
+      const v = bacaan(c, hh);
+      return `<td class="${kelas(c.s, v)}${c.awal ? " gs" : ""}">${fmt(v)}</td>`;
+    }).join("") + "</tr>";
+  }
+  $("#view").innerHTML = nota +
+    `<h2>Laporan Catatan Aras Air Harian</h2>
+     <div class="meta"><span>Tarikh Sukatan: <b>${ddmmyyyy(date)}</b></span><span>Kemaskini Pada: <b>${ddmmyyyy(upd.slice(0,10))} ${upd.slice(11,16)}</b></span></div>
+     <div class="wrap"><table><thead>
+       <tr><th rowspan="3">Masa/Jam</th><th colspan="${cols.length}">Tempat Menyukat Paras Air (m)</th></tr>
+       <tr>${h1}</tr><tr>${h2}</tr></thead>
+     <tbody>${thr}<tr class="spacer"><td colspan="${cols.length + 1}"></td></tr>${body}</tbody></table></div>
+     <p class="muted">Setiap baris ialah bacaan pertama yang direkodkan dalam jam tersebut. Sel kosong bermaksud tiada rekod.</p>`;
+}
+
+function renderAll(){
+  const d = $("#daerah").value, only = $("#alert").checked;
+  let rows = latest.stations.filter(s => (!d || s.district === d) && (!only || ["waspada","amaran","bahaya"].includes(stKey(s))));
+  rows.sort((a,b) => ORDER[stKey(a)] - ORDER[stKey(b)] || a.name.localeCompare(b.name));
+  if(!rows.length){ $("#view").innerHTML = '<p class="muted">Tiada stesen sepadan dengan penapis ini.</p>'; return; }
+  $("#view").innerHTML = '<div class="wrap"><table class="stn"><thead><tr><th>Stesen</th><th>Daerah</th><th>Paras (m)</th><th>Status</th><th>Waspada</th><th>Amaran</th><th>Bahaya</th><th>Kemas kini</th></tr></thead><tbody>' +
+    rows.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.district)}</td><td class="${kelas(s, s.level)}">${fmt(s.level)}</td><td>${LABEL[stKey(s)]}</td><td>${fmt(s.berjaga)}</td><td>${fmt(s.amaran)}</td><td>${fmt(s.bahaya)}</td><td class="muted">${esc(s.time)}</td></tr>`).join("") +
+    "</tbody></table></div>";
+}
+
+function render(){
+  const daily = tab === "harian";
+  $("#filters").hidden = daily; $("#datebox").hidden = !daily;
+  daily ? renderDaily() : renderAll();
+}
+
+function anjak(n){
+  const d = new Date($("#tarikh").value + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  const v = d.toISOString().slice(0,10);
+  if(v <= latest.updated.slice(0,10)){ $("#tarikh").value = v; render(); }
+}
+
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  render();
+});
+["#daerah","#alert","#tarikh"].forEach(s => $(s).addEventListener("change", render));
+$("#prev").onclick = () => anjak(-1);
+$("#next").onclick = () => anjak(1);
+
+(async () => {
+  try {
+    latest = await getJSON("data/latest.json");
+    if(!latest.stations.length) throw new Error("kosong");
+    const ds = [...new Set(latest.stations.map(s => s.district).filter(Boolean))].sort();
+    $("#daerah").innerHTML += ds.map(d => `<option>${esc(d)}</option>`).join("");
+    $("#tarikh").value = latest.updated.slice(0,10);
+    $("#tarikh").max = latest.updated.slice(0,10);
+    $("#updated").textContent = "Dikemas kini " + latest.updated.replace("T"," ").slice(0,16) + " (waktu Malaysia)";
+    render();
+  } catch(e){
+    $("#updated").textContent = "Data belum tersedia";
+    $("#view").innerHTML = '<p class="err">Data belum dimuatkan. Jalankan aliran kerja "Kemas kini data" di tab Actions pada GitHub sekurang-kurangnya sekali.</p>';
+  }
+})();
+</script>
+</body>
+</html>
